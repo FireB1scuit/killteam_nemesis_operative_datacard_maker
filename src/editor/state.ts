@@ -5,17 +5,25 @@ import { WEAPON_BY_ID } from "../data/weapons";
 import { migrateBuild } from "../model/migrate";
 import { newBuild, withDefaultOptions } from "./prefs";
 import { EXAMPLES, exampleBuild } from "../model/examples";
-import { keywordFromName, newPickId, type NemesisBuild, type WeaponPick } from "../model/schema";
+import { CUSTOM_WEAPON_ID, keywordFromName, newCustomId, newPickId, type CustomAction, type CustomRule, type CustomWeaponDef, type NemesisBuild, type WeaponPick } from "../model/schema";
 
 export type Action =
   | { type: "patch"; patch: Partial<NemesisBuild> }
   | { type: "setName"; name: string }
   | { type: "setSize"; size: SizeId }
   | { type: "addWeapon"; weaponId: string }
+  | { type: "addCustomWeapon" }
+  | { type: "updateCustomWeapon"; id: string; patch: Partial<CustomWeaponDef> }
   | { type: "updateWeapon"; id: string; patch: Partial<WeaponPick> }
   | { type: "removeWeapon"; id: string }
   | { type: "moveWeapon"; id: string; dir: -1 | 1 }
   | { type: "toggleTrait"; trait: TraitId }
+  | { type: "addCustomRule" }
+  | { type: "updateCustomRule"; id: string; patch: Partial<CustomRule> }
+  | { type: "removeCustomRule"; id: string }
+  | { type: "addCustomAction" }
+  | { type: "updateCustomAction"; id: string; patch: Partial<CustomAction> }
+  | { type: "removeCustomAction"; id: string }
   | { type: "load"; build: NemesisBuild };
 
 export function reducer(b: NemesisBuild, a: Action): NemesisBuild {
@@ -46,6 +54,22 @@ export function reducer(b: NemesisBuild, a: Action): NemesisBuild {
       }
       return { ...b, weapons: [...b.weapons, pick] };
     }
+    case "addCustomWeapon": {
+      const pick: WeaponPick = {
+        id: newPickId(),
+        weaponId: CUSTOM_WEAPON_ID,
+        custom: { name: "Custom weapon", type: "melee", atk: 4, hit: 3, dmg: [4, 5], rules: [] },
+      };
+      return { ...b, weapons: [...b.weapons, pick] };
+    }
+    case "updateCustomWeapon": {
+      return {
+        ...b,
+        weapons: b.weapons.map((w) =>
+          w.id === a.id && w.custom ? { ...w, custom: { ...w.custom, ...a.patch } } : w,
+        ),
+      };
+    }
     case "updateWeapon":
       return { ...b, weapons: b.weapons.map((w) => (w.id === a.id ? clean({ ...w, ...a.patch }) : w)) };
     case "removeWeapon":
@@ -68,6 +92,26 @@ export function reducer(b: NemesisBuild, a: Action): NemesisBuild {
         ...b,
         traits: b.traits.includes(a.trait) ? b.traits.filter((t) => t !== a.trait) : [...b.traits, a.trait],
       };
+    case "addCustomRule": {
+      const rule: CustomRule = { id: newCustomId(), name: "Custom Rule", text: "" };
+      return { ...b, customRules: [...(b.customRules ?? []), rule] };
+    }
+    case "updateCustomRule":
+      return { ...b, customRules: (b.customRules ?? []).map((r) => r.id === a.id ? { ...r, ...a.patch } : r) };
+    case "removeCustomRule": {
+      const remaining = (b.customRules ?? []).filter((r) => r.id !== a.id);
+      return { ...b, customRules: remaining.length ? remaining : undefined };
+    }
+    case "addCustomAction": {
+      const action: CustomAction = { id: newCustomId(), name: "Custom Action", effect: "" };
+      return { ...b, customActions: [...(b.customActions ?? []), action] };
+    }
+    case "updateCustomAction":
+      return { ...b, customActions: (b.customActions ?? []).map((ca) => ca.id === a.id ? { ...ca, ...a.patch } : ca) };
+    case "removeCustomAction": {
+      const remaining = (b.customActions ?? []).filter((ca) => ca.id !== a.id);
+      return { ...b, customActions: remaining.length ? remaining : undefined };
+    }
     case "load":
       return a.build;
   }
@@ -78,6 +122,7 @@ function clean(p: WeaponPick): WeaponPick {
   const out: WeaponPick = { id: p.id, weaponId: p.weaponId };
   if (p.alias) out.alias = p.alias;
   if (p.targetId) out.targetId = p.targetId;
+  if (p.custom) out.custom = p.custom;
   return out;
 }
 

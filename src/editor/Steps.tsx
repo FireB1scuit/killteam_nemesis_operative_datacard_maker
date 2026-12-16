@@ -4,6 +4,7 @@ import { BASE_PRESETS, normaliseBaseLabel } from "../data/bases";
 import { BEHAVIOURS, parseBold } from "../data/behaviours";
 import { OPERATIVES_ALONGSIDE, SIZES, SIZE_IDS, TEAM_SIZE_COLUMNS } from "../data/sizes";
 import { TRAITS } from "../data/traits";
+import { KW } from "../components/KeywordTooltip";
 import type { NemesisBuild } from "../model/schema";
 import type { Issue, StepId } from "../model/validate";
 import type { CardModel } from "../model/derive";
@@ -196,7 +197,8 @@ export function StepBehaviour({ build, dispatch, issues }: StepProps) {
 
 export function StepTraits({ build, dispatch, issues, card }: StepProps) {
   const slots = card.traitSlots;
-  const full = build.traits.length >= slots;
+  const ignoring = build.options?.ignoreLimits ?? false;
+  const full = !ignoring && build.traits.length >= slots;
   const a = build.allegiance ? ALLEGIANCE_BY_ID[build.allegiance] : undefined;
   const effects: string[] = [];
   const fury = build.traits.includes("FURY");
@@ -206,7 +208,7 @@ export function StepTraits({ build, dispatch, issues, card }: StepProps) {
     <Step no={6} title="Nemesis traits" issues={forStep(issues, "traits")} badge={`${build.traits.length} / ${slots}`}>
       <div className="note">
         1 base + {slots - 1} from unused weapon selection{slots - 1 === 1 ? "" : "s"}.
-        {a && <> Allegiance trait (automatic): <b>{a.traitName}</b>.</>}
+        {a && <> Allegiance trait (automatic): <b><KW term={a.traitName}>{a.traitName}</KW></b>.</>}
       </div>
       <div className="chips" role="group" aria-label="Nemesis traits">
         {TRAITS.map((t) => {
@@ -225,7 +227,7 @@ export function StepTraits({ build, dispatch, issues, card }: StepProps) {
         <ul className="traitlist">
           {build.traits.map((id) => {
             const t = TRAITS.find((x) => x.id === id)!;
-            return <li key={id}><b>{t.name}:</b> {t.text}</li>;
+            return <li key={id}><b><KW term={t.name}>{t.name}</KW>:</b> {t.text}</li>;
           })}
         </ul>
       )}

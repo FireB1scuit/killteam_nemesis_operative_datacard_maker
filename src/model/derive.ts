@@ -71,6 +71,8 @@ export type CardModel = {
   actionBlock: ActionAbility;
   /** Card 2 core Nemesis rules. */
   coreBlocks: RuleAbility[];
+  /** Card 2 custom action blocks (user-defined). */
+  customActionBlocks: ActionAbility[];
   selections: { used: number; allowed: number; unused: number };
   traitSlots: number;
 };
@@ -98,6 +100,7 @@ function dedupeRules(rules: RuleChip[]): RuleChip[] {
 const hasRule = (rules: RuleChip[], name: string) => rules.some((r) => r.text === name);
 
 export function selectionCost(pick: WeaponPick): number {
+  if (pick.custom) return 1;
   return WEAPON_BY_ID[pick.weaponId]?.selection ?? 0;
 }
 
@@ -161,6 +164,49 @@ export function deriveCard(build: NemesisBuild): CardModel {
   // Steps 3-10: expand picks into rows, then apply modifiers, traits and the allegiance.
   const weapons: WeaponRow[] = [];
   for (const pick of build.weapons) {
+    // Custom weapons: use user-defined stats directly (no modifiers/traits applied).
+    if (pick.custom) {
+      const c = pick.custom;
+      const alias = pick.alias?.trim();
+      let customRules: RuleChip[] = c.rules.filter(Boolean).map((r) => ({ text: r, changed: false }));
+
+      // Apply trait/allegiance effects to custom weapons too (Fury, Waaagh!).
+      if (c.type === "melee") {
+        for (const fx of effects) {
+          const add = fx.melee?.addRule;
+          if (!add) continue;
+          const replace = fx.melee?.ifHasRuleReplaceWith;
+          if (replace && hasRule(customRules, add)) {
+            customRules = customRules.filter((r) => r.text !== add);
+            if (!hasRule(customRules, replace)) customRules.push({ text: replace, changed: true });
+          } else if (!hasRule(customRules, add) && !(replace && hasRule(customRules, replace))) {
+            customRules.push({ text: add, changed: true });
+          }
+        }
+      }
+
+      let customHit = c.hit;
+      const customChanged = { atk: false, hit: false };
+      if (c.type === "ranged" && hitPenalty > 0) {
+        const next = Math.min(6, customHit + hitPenalty);
+        if (next !== customHit) customChanged.hit = true;
+        customHit = next;
+      }
+
+      weapons.push({
+        key: `${pick.id}-0`,
+        pickId: pick.id,
+        type: c.type,
+        label: alias || c.name,
+        atk: c.atk,
+        hit: Math.min(6, customHit),
+        dmg: `${c.dmg[0]}/${c.dmg[1]}`,
+        rules: sortRules(dedupeRules(customRules)),
+        changed: customChanged,
+      });
+      continue;
+    }
+
     const def = WEAPON_BY_ID[pick.weaponId];
     if (!def || def.modifier) continue; // modifier picks print no row
     const mods = modifiers.get(pick.id) ?? [];
@@ -229,6 +275,12 @@ export function deriveCard(build: NemesisBuild): CardModel {
     const t = TRAIT_BY_ID[id];
     if (t) traitBlocks.push({ kind: "rule", key: `trait-${t.id}`, source: "trait", name: t.name, text: t.text });
   }
+  // Custom rules appear alongside traits on card 1 (flow to card 2 if they don't fit).
+  if (build.customRules) {
+    for (const cr of build.customRules) {
+      traitBlocks.push({ kind: "rule", key: `custom-rule-${cr.id}`, source: "trait", name: cr.name, text: cr.text });
+    }
+  }
 
   const isNpo = build.operativeType === "npo";
   const behaviour = isNpo && build.behaviour ? BEHAVIOUR_BY_ID[build.behaviour] : undefined;
@@ -258,6 +310,16 @@ export function deriveCard(build: NemesisBuild): CardModel {
 
   const coreBlocks: RuleAbility[] = CORE_RULES.map((r) => ({ kind: "rule", key: `core-${r.name}`, source: "core", ...r }));
 
+  // Custom actions appear on card 2 as additional action bars.
+  const customActionBlocks: ActionAbility[] = (build.customActions ?? []).map((ca) => ({
+    kind: "action",
+    key: `custom-action-${ca.id}`,
+    title: ca.name,
+    tag: "Custom",
+    effect: ca.effect,
+    restrictions: ca.restriction ? [ca.restriction] : [],
+  }));
+
   const nameKeyword = build.nameKeyword.trim() || keywordFromName(build.name);
   const baseLabel = build.base.label.trim();
 
@@ -274,6 +336,7 @@ export function deriveCard(build: NemesisBuild): CardModel {
     reminderBlocks,
     actionBlock,
     coreBlocks,
+    customActionBlocks,
     selections: { used: budget.used, allowed: budget.allowed, unused: budget.unused },
     traitSlots: budget.traitSlots,
   };

@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { KW } from "../components/KeywordTooltip";
 import { searchWeapons, WEAPON_BY_ID, type WeaponDef, type WeaponProfile } from "../data/weapons";
 
 /** Atk / Hit / Dmg / WR cells for one profile, laid out on the shared column grid. */
@@ -8,7 +9,7 @@ function statCells(p: WeaponProfile) {
       <span className="num">{p.atk}</span>
       <span className="num">{p.hit}+</span>
       <span className="num">{p.dmg[0]}/{p.dmg[1]}</span>
-      <span className="wr">{p.rules.length ? p.rules.join(", ") : "–"}</span>
+      <span className="wr">{p.rules.length ? p.rules.map((r, i) => <span key={r}>{i > 0 && ", "}<KW>{r}</KW></span>) : "–"}</span>
     </>
   );
 }

@@ -8,6 +8,7 @@ import { isValid, validate } from "./model/validate";
 import { useBuildStore } from "./editor/state";
 import { StepAllegiance, StepBehaviour, StepOperative, StepSize, StepTraits } from "./editor/Steps";
 import { StepWeapons } from "./editor/StepWeapons";
+import { StepCustom } from "./editor/StepCustom";
 import { Preview } from "./editor/Preview";
 import { ExportStage, type ExportNodes } from "./editor/ExportStage";
 import { Menu } from "./editor/Menu";
@@ -17,8 +18,8 @@ import type { Paper, PdfLayout } from "./io/pdf";
 import { importFile } from "./io/importFile";
 import { looksLikeImage, processImageFile } from "./io/image";
 import { weaponRuleReference } from "./model/weaponRules";
-import { defaultPaper, newBuild, rememberPaper, rememberWeaponRulesOnPdf, withDefaultOptions } from "./editor/prefs";
-import { weaponRulesOnPdf } from "./model/schema";
+import { defaultPaper, newBuild, rememberIgnoreLimits, rememberPaper, rememberWeaponRulesOnPdf, withDefaultOptions } from "./editor/prefs";
+import { ignoreLimits, weaponRulesOnPdf } from "./model/schema";
 import "./app.css";
 
 const CARD_SIZE = `${CONFIG.cardWidthMm} × ${CONFIG.cardHeightMm} mm`;
@@ -51,6 +52,11 @@ function Editor() {
   const setRulesOn = (on: boolean) => {
     dispatch({ type: "patch", patch: { options: { ...build.options, weaponRulesOnPdf: on } } });
     rememberWeaponRulesOnPdf(on);
+  };
+  const ignoreLimitsOn = ignoreLimits(build);
+  const setIgnoreLimits = (on: boolean) => {
+    dispatch({ type: "patch", patch: { options: { weaponRulesOnPdf: rulesOn, ...build.options, ignoreLimits: on || undefined } } });
+    rememberIgnoreLimits(on);
   };
   const [toast, setToast] = useState<Toast>(null);
   const [dragging, setDragging] = useState(false);
@@ -261,12 +267,27 @@ function Editor() {
               ))}
             </div>
           )}
+          <div className="ignore-limits-row">
+            <button
+              type="button"
+              className="toggle"
+              role="switch"
+              aria-checked={ignoreLimitsOn}
+              title="Bypass weapon selection and trait count limits for narrative play"
+              onClick={() => setIgnoreLimits(!ignoreLimitsOn)}
+            >
+              <span className="sw" aria-hidden />
+              Ignore limits <span className="st">{ignoreLimitsOn ? "On" : "Off"}</span>
+            </button>
+            {ignoreLimitsOn && <span className="note">Narrative mode: weapon and trait limits are advisory only</span>}
+          </div>
           <StepOperative {...stepProps} />
           <StepAllegiance {...stepProps} />
           <StepSize {...stepProps} />
           <StepBehaviour {...stepProps} />
           <StepWeapons {...stepProps} />
           <StepTraits {...stepProps} />
+          <StepCustom build={build} dispatch={dispatch} />
         </main>
 
         <section className="preview" aria-label="Card preview">

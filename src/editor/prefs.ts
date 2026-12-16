@@ -6,6 +6,7 @@ import { emptyBuild, type NemesisBuild } from "../model/schema";
 const KEYS = {
   weaponRulesOnPdf: "nemesis-datacard:pref:weaponRulesOnPdf",
   paper: "nemesis-datacard:pref:paper",
+  ignoreLimits: "nemesis-datacard:pref:ignoreLimits",
 } as const;
 
 function read(key: string): string | null {
@@ -32,6 +33,14 @@ export function rememberWeaponRulesOnPdf(on: boolean) {
   write(KEYS.weaponRulesOnPdf, on ? "1" : "0");
 }
 
+/** The user's default for "Ignore limits" (used for new builds). */
+export function defaultIgnoreLimits(): boolean {
+  return read(KEYS.ignoreLimits) === "1";
+}
+export function rememberIgnoreLimits(on: boolean) {
+  write(KEYS.ignoreLimits, on ? "1" : "0");
+}
+
 export function defaultPaper(): Paper {
   const v = read(KEYS.paper);
   return v === "a4" || v === "letter" ? v : CONFIG.defaultPaper;
@@ -42,10 +51,10 @@ export function rememberPaper(p: Paper) {
 
 /** A new, empty build that starts with the user's remembered export options. */
 export function newBuild(): NemesisBuild {
-  return { ...emptyBuild(), options: { weaponRulesOnPdf: defaultWeaponRulesOnPdf() } };
+  return { ...emptyBuild(), options: { weaponRulesOnPdf: defaultWeaponRulesOnPdf(), ignoreLimits: defaultIgnoreLimits() || undefined } };
 }
 
 /** Apply the user's default options to a fresh build (e.g. a loaded example). */
 export function withDefaultOptions(b: NemesisBuild): NemesisBuild {
-  return { ...b, options: { weaponRulesOnPdf: defaultWeaponRulesOnPdf() } };
+  return { ...b, options: { weaponRulesOnPdf: defaultWeaponRulesOnPdf(), ignoreLimits: defaultIgnoreLimits() || undefined } };
 }

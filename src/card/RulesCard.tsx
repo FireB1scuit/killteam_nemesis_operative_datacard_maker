@@ -38,6 +38,17 @@ export const RulesCard = forwardRef<HTMLDivElement, CardProps & { overflowBlocks
             <div>{a.restrictions.map((r, i) => <p key={i} className="res">{r}</p>)}</div>
           )}
         </div>
+        {model.customActionBlocks.map((ca) => (
+          <div key={ca.key}>
+            <div className="actbar">{ca.title} {ca.tag && <span>{ca.tag}</span>}</div>
+            <div className="act">
+              <div>
+                <p className="eff">{emphasise(ca.effect)}</p>
+                {ca.restrictions.map((r, i) => <p key={i} className="res">{r}</p>)}
+              </div>
+            </div>
+          </div>
+        ))}
         <div className="sep" />
         <div className="abil" data-fit="abil">
           {overflowBlocks.map((b) => <AbilityView key={b.key} block={b} />)}
