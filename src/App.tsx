@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Gallery from "./Gallery";
 import { CONFIG } from "./config";
 import { deriveCard } from "./model/derive";
-import { EXAMPLES, exampleBuild } from "./model/examples";
+import { EXAMPLES, exampleBuild, fetchExampleImage } from "./model/examples";
 import type { NemesisBuild } from "./model/schema";
 import { isValid, validate } from "./model/validate";
 import { useBuildStore } from "./editor/state";
@@ -80,6 +80,13 @@ function Editor() {
     dispatch({ type: "load", build: b });
     markSaved(b);
     if (message) setToast({ kind: "ok", text: message });
+  };
+
+  const loadExample = async (id: string) => {
+    const b = withDefaultOptions(exampleBuild(id));
+    const img = await fetchExampleImage(id);
+    if (img) b.image = img;
+    load(b);
   };
 
   const runImport = async (file?: File | null) => {
@@ -189,7 +196,7 @@ function Editor() {
           <span>Example</span>
           <select value="" aria-label="Load an example from the Dossier" onChange={(e) => {
             const id = e.target.value;
-            if (id && confirmDiscard()) load(withDefaultOptions(exampleBuild(id)));
+            if (id && confirmDiscard()) void loadExample(id);
           }}>
             <option value="">Load example…</option>
             {EXAMPLES.map((ex) => <option key={ex.id} value={ex.id}>{ex.label}</option>)}
@@ -262,7 +269,7 @@ function Editor() {
               {EXAMPLES.map((ex, i) => (
                 <span key={ex.id}>
                   {i > 0 && " · "}
-                  <button type="button" className="linkbtn" onClick={() => load(withDefaultOptions(exampleBuild(ex.id)))}>{ex.label.split(" ‘")[0]}</button>
+                  <button type="button" className="linkbtn" onClick={() => void loadExample(ex.id)}>{ex.label.split(" ‘")[0]}</button>
                 </span>
               ))}
             </div>

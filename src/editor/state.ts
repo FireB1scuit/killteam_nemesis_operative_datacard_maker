@@ -4,7 +4,7 @@ import type { TraitId } from "../data/traits";
 import { WEAPON_BY_ID } from "../data/weapons";
 import { migrateBuild } from "../model/migrate";
 import { newBuild, withDefaultOptions } from "./prefs";
-import { EXAMPLES, exampleBuild } from "../model/examples";
+import { EXAMPLES, exampleBuild, fetchExampleImage } from "../model/examples";
 import { CUSTOM_WEAPON_ID, keywordFromName, newCustomId, newPickId, type CustomAction, type CustomRule, type CustomWeaponDef, type NemesisBuild, type WeaponPick } from "../model/schema";
 
 export type Action =
@@ -184,6 +184,16 @@ export function useBuildStore() {
     const s = snapshot(b);
     setSavedSnap(s);
     writeStorage(SAVED_KEY, s);
+  }, []);
+
+  useEffect(() => {
+    const ex = new URLSearchParams(window.location.search).get("example");
+    if (ex && !build.image) {
+      void fetchExampleImage(ex).then((img) => {
+        if (img) dispatch({ type: "patch", patch: { image: img } });
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const dirty = snapshot(build) !== savedSnap;
