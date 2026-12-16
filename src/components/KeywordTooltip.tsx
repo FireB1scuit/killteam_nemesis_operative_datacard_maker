@@ -25,9 +25,6 @@ export function KW({ children, term }: { children: ReactNode; term?: string }) {
   const resolvedTerm = term ?? (typeof children === "string" ? children : undefined);
   const definition = resolvedTerm ? glossaryLookup(resolvedTerm) : undefined;
 
-  // If the glossary has nothing for this term, render children plain.
-  if (!definition) return <>{children}</>;
-
   const place = useCallback(() => {
     const el = ref.current;
     if (!el) return;
@@ -51,6 +48,8 @@ export function KW({ children, term }: { children: ReactNode; term?: string }) {
     clearTimeout(hoverTimer.current);
     clearTimeout(touchTimer.current);
   }, []);
+
+  if (!definition) return <>{children}</>;
 
   const onMouseEnter = () => {
     if (isTouching.current) return;
